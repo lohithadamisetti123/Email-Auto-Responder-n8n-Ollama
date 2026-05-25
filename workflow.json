@@ -1,0 +1,121 @@
+{
+  "name": "Local AI Email Auto Responder",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "mailbox": "INBOX",
+        "criteria": "UNSEEN",
+        "path": "INBOX",
+        "markAsRead": false,
+        "removeAfterRead": false,
+        "options": {}
+      },
+      "name": "Email Trigger",
+      "type": "n8n-nodes-base.emailReadImap",
+      "typeVersion": 1,
+      "position": [250, 200],
+      "credentials": {
+        "imap": {
+          "id": "1",
+          "name": "IMAP Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{$json[\"subject\"]}}",
+              "operation": "doesNotContain",
+              "value2": "Re: AI Auto-Reply:"
+            }
+            ,
+            {
+              "value1": "={{$json[\"from\"][\"address\"]}}",
+              "operation": "notEqual",
+              "value2": "damisetti999@gmail.com"
+            }
+          ]
+        }
+      },
+      "name": "Loop Prevention",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [500, 200]
+    },
+    {
+      "parameters": {
+        "url": "http://ollama:11434/api/generate",
+        "method": "POST",
+        "responseFormat": "json",
+        "jsonParameters": true,
+        "options": {},
+        "bodyParametersJson": "{\"model\":\"={{$env[\\\"OLLAMA_MODEL\\\"]}}\",\"stream\":false,\"prompt\":\"You are a professional and helpful email assistant. Compose a concise, contextually relevant reply based on the incoming email. Do not add greetings or a signature.\\n\\nSender: {{$json[\\\"from\\\"][\\\"address\\\"]}}\\nSubject: {{$json[\\\"subject\\\"]}}\\nBody:\\n{{$json[\\\"text\\\"]}}\\n\\nReply:\"}"
+      },
+      "name": "Generate Reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [750, 200]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{$json[\"to\"]}}",
+        "to": "={{$json[\"from\"][\"address\"]}}",
+        "subject": "={{'Re: AI Auto-Reply: ' + $json[\"subject\"]}}",
+        "text": "={{$node[\"Generate Reply\"].json[\"response\"]}}",
+        "options": {
+          "messageId": "={{$json[\"messageId\"]}}"
+        }
+      },
+      "name": "Send Reply",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 1,
+      "position": [1000, 200],
+      "credentials": {
+        "smtp": {
+          "id": "2",
+          "name": "SMTP Account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Email Trigger": {
+      "main": [
+        [
+          {
+            "node": "Loop Prevention",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Prevention": {
+      "main": [
+        [
+          {
+            "node": "Generate Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Reply": {
+      "main": [
+        [
+          {
+            "node": "Send Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {},
+  "id": "1"
+}

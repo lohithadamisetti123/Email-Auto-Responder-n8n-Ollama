@@ -1,0 +1,10 @@
+.env
+*.env
+**/.env
+*.log
+n8n_data
+ollama_data
+__pycache__
+*.pyc
+.DS_Store
+*.swp
